@@ -1,6 +1,34 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
+function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission()
+  }
+}
+
+function fireNotification() {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification('⏰ Break Time!', {
+      body: 'Step away & recharge. Your break has started.',
+      icon: '/favicon.ico',
+      requireInteraction: true,
+    })
+  }
+}
+
+function enterFullscreen() {
+  const el = document.documentElement
+  if (el.requestFullscreen) el.requestFullscreen()
+  else if ((el as any).webkitRequestFullscreen) (el as any).webkitRequestFullscreen()
+}
+
+function exitFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.()
+  }
+}
+
 export const useBreakStore = defineStore('break', () => {
   const breakDuration = ref(5)   // minutes
   const breakInterval = ref(25)  // minutes
@@ -38,6 +66,7 @@ export const useBreakStore = defineStore('break', () => {
         breakCountdown.value--
       } else {
         isBreakActive.value = false
+        exitFullscreen()
         intervalCountdown.value = breakInterval.value * 60
       }
     } else {
@@ -46,12 +75,15 @@ export const useBreakStore = defineStore('break', () => {
       } else {
         isBreakActive.value = true
         breakCountdown.value = breakDuration.value * 60
+        fireNotification()
+        enterFullscreen()
       }
     }
   }
 
   function startSession() {
     if (_timer) clearInterval(_timer)
+    requestNotificationPermission()
     intervalCountdown.value = breakInterval.value * 60
     breakCountdown.value = 0
     isBreakActive.value = false
@@ -69,6 +101,7 @@ export const useBreakStore = defineStore('break', () => {
 
   function snoozeBreak(minutes = 5) {
     isBreakActive.value = false
+    exitFullscreen()
     intervalCountdown.value = minutes * 60
   }
 
@@ -78,6 +111,7 @@ export const useBreakStore = defineStore('break', () => {
 
   function dismissBreak() {
     isBreakActive.value = false
+    exitFullscreen()
     intervalCountdown.value = breakInterval.value * 60
   }
 
