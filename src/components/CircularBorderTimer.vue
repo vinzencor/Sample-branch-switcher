@@ -1,93 +1,94 @@
 <template>
-  <div class="circular-border-timer">
-    <svg class="timer-circle" viewBox="0 0 100 100">
-      <circle class="timer-circle-bg" cx="50" cy="50" r="45" />
-      <circle class="timer-circle-progress" 
-              cx="50" cy="50" r="45" 
-              :stroke-dasharray="circumference" 
-              :stroke-dashoffset="offset" 
-              :style="{ transition: 'stroke-dashoffset 1s linear' }" />
+  <div class="circular-timer">
+    <svg class="ring-svg" viewBox="0 0 200 200">
+      <!-- Track ring -->
+      <circle
+        class="ring-track"
+        cx="100" cy="100" r="88"
+      />
+      <!-- Progress ring -->
+      <circle
+        class="ring-progress"
+        cx="100" cy="100" r="88"
+        :stroke-dasharray="circumference"
+        :stroke-dashoffset="dashOffset"
+      />
     </svg>
-    <div class="timer-display">{{ formattedTime }}</div>
+    <div class="inner">
+      <div class="inner-time">{{ formattedTime }}</div>
+      <div class="inner-label">remaining</div>
+    </div>
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, computed, ref, watch } from 'vue';
+<script setup lang="ts">
+import { computed } from 'vue'
 
-export default defineComponent({
-  props: {
-    duration: {
-      type: Number,
-      required: true
-    }
-  },
-  setup(props) {
-    const timeLeft = ref(props.duration);
-    const circumference = 2 * Math.PI * 45;
-    const offset = computed(() => circumference - (timeLeft.value / props.duration) * circumference);
-    
-    const formattedTime = computed(() => {
-      const minutes = Math.floor(timeLeft.value / 60);
-      const seconds = timeLeft.value % 60;
-      return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    });
+const props = defineProps<{
+  progress: number    // 0 (done) → 1 (full)
+  formattedTime: string
+}>()
 
-    const timer = setInterval(() => {
-      if (timeLeft.value > 0) {
-        timeLeft.value--;
-      } else {
-        clearInterval(timer);
-      }
-    }, 1000);
+const RADIUS = 88
+const circumference = 2 * Math.PI * RADIUS
 
-    watch(() => props.duration, (newDuration) => {
-      timeLeft.value = newDuration;
-    });
-
-    return {
-      formattedTime,
-      offset,
-      circumference
-    };
-  },
-  beforeUnmount() {
-    clearInterval(timer);
-  }
-});
+// When progress=1 → dashOffset=0 (full ring drawn)
+// When progress=0 → dashOffset=circumference (nothing drawn)
+const dashOffset = computed(() => circumference * (1 - props.progress))
 </script>
 
 <style scoped>
-.circular-border-timer {
+.circular-timer {
   position: relative;
-  width: 100px;
-  height: 100px;
+  width: 200px;
+  height: 200px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: black;
-  border-radius: 50%;
 }
 
-.timer-circle {
-  transform: rotate(-90deg);
-}
-
-.timer-circle-bg {
-  fill: none;
-  stroke: #e6e6e6;
-  stroke-width: 5;
-}
-
-.timer-circle-progress {
-  fill: none;
-  stroke: #4caf50;
-  stroke-width: 5;
-}
-
-.timer-display {
-  color: white;
-  font-size: 1.5em;
+.ring-svg {
   position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  width: 100%;
+  height: 100%;
+}
+
+.ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 8;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.7));
+  transition: stroke-dashoffset 1s linear;
+}
+
+.inner {
+  position: relative;
+  text-align: center;
+}
+
+.inner-time {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.inner-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #475569;
+  margin-top: 0.25rem;
 }
 </style>

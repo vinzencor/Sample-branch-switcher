@@ -1,41 +1,93 @@
-import { reactive } from 'vue';
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
 
-interface BreakSettings {
-    breakDuration: number; // in minutes
-    breakInterval: number; // in minutes
-}
+export const useBreakStore = defineStore('break', () => {
+  const breakDuration = ref(5)   // minutes
+  const breakInterval = ref(25)  // minutes
+  const intervalCountdown = ref(0) // seconds until next break
+  const breakCountdown = ref(0)    // seconds remaining in current break
+  const isBreakActive = ref(false)
+  const isRunning = ref(false)
+  let _timer: ReturnType<typeof setInterval> | null = null
 
-interface BreakState {
-    isBreakTime: boolean;
-    remainingTime: number; // in seconds
-    settings: BreakSettings;
-}
+  const formattedInterval = computed(() => {
+    const v = intervalCountdown.value
+    return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
+  })
 
-const breakStore = reactive<BreakState>({
-    isBreakTime: false,
-    remainingTime: 0,
-    settings: {
-        breakDuration: 5, // default break duration
-        breakInterval: 25, // default break interval
-    },
-});
+  const formattedBreak = computed(() => {
+    const v = breakCountdown.value
+    return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
+  })
 
-const startBreakTimer = () => {
-    breakStore.isBreakTime = true;
-    breakStore.remainingTime = breakStore.settings.breakDuration * 60; // convert to seconds
-};
+  // 1 → 0 as break countdown depletes
+  const breakProgress = computed(() => {
+    const total = breakDuration.value * 60
+    return total === 0 ? 0 : breakCountdown.value / total
+  })
 
-const endBreakTimer = () => {
-    breakStore.isBreakTime = false;
-    breakStore.remainingTime = 0;
-};
+  // 1 → 0 as interval countdown depletes
+  const intervalProgress = computed(() => {
+    const total = breakInterval.value * 60
+    return total === 0 ? 0 : intervalCountdown.value / total
+  })
 
-const snoozeBreak = (additionalMinutes: number) => {
-    breakStore.remainingTime += additionalMinutes * 60; // add snooze time in seconds
-};
+  function _tick() {
+    if (isBreakActive.value) {
+      if (breakCountdown.value > 0) {
+        breakCountdown.value--
+      } else {
+        isBreakActive.value = false
+        intervalCountdown.value = breakInterval.value * 60
+      }
+    } else {
+      if (intervalCountdown.value > 0) {
+        intervalCountdown.value--
+      } else {
+        isBreakActive.value = true
+        breakCountdown.value = breakDuration.value * 60
+      }
+    }
+  }
 
-const extendBreak = (additionalMinutes: number) => {
-    breakStore.remainingTime += additionalMinutes * 60; // extend break time in seconds
-};
+  function startSession() {
+    if (_timer) clearInterval(_timer)
+    intervalCountdown.value = breakInterval.value * 60
+    breakCountdown.value = 0
+    isBreakActive.value = false
+    isRunning.value = true
+    _timer = setInterval(_tick, 1000)
+  }
 
-export { breakStore, startBreakTimer, endBreakTimer, snoozeBreak, extendBreak };
+  function stopSession() {
+    if (_timer) { clearInterval(_timer); _timer = null }
+    isRunning.value = false
+    isBreakActive.value = false
+    intervalCountdown.value = 0
+    breakCountdown.value = 0
+  }
+
+  function snoozeBreak(minutes = 5) {
+    isBreakActive.value = false
+    intervalCountdown.value = minutes * 60
+  }
+
+  function extendBreak(minutes = 5) {
+    breakCountdown.value += minutes * 60
+  }
+
+  function dismissBreak() {
+    isBreakActive.value = false
+    intervalCountdown.value = breakInterval.value * 60
+  }
+
+  return {
+    breakDuration, breakInterval,
+    intervalCountdown, breakCountdown,
+    isBreakActive, isRunning,
+    formattedInterval, formattedBreak,
+    breakProgress, intervalProgress,
+    startSession, stopSession,
+    snoozeBreak, extendBreak, dismissBreak,
+  }
+})
